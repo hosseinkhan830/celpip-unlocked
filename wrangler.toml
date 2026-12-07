@@ -1,0 +1,9 @@
+name = "celpip-score"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Workers Builds (deploy from GitHub) or `wrangler deploy` both work.
+# The account email/password used to obtain the Exam Hero token can be
+# overridden as secrets:  wrangler secret put EH_EMAIL / EH_PASSWORD
+[vars]
+# EH_EMAIL = "you@example.com"

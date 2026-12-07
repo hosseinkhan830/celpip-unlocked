@@ -1,0 +1,134 @@
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const ICON_PLAY='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M8 5.14v13.72L19 12z"/></svg>';
+const ICON_PAUSE='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+const BRIDGE='http://127.0.0.1:8790/grade';
+const hesc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function activate(id,push){
+  const ts=$$('section.task'); if(!ts.length)return;
+  const t=document.getElementById(id)||ts[0];
+  ts.forEach(x=>x.classList.toggle('active',x===t));
+  $$('.titem').forEach(a=>a.classList.toggle('on',a.dataset.id===t.id));
+  const i=ts.indexOf(t), n=t.querySelector('.nextbtn');
+  if(n){n.classList.toggle('hide',i>=ts.length-1);n.dataset.goto=ts[i+1]?.id||'';}
+  if(push)history.replaceState(null,'','#'+t.id);
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-goto], a[href^="#"]');
+  if(g){const id=g.dataset.goto||(g.getAttribute('href')||'').slice(1);
+    if(id&&document.getElementById(id)){e.preventDefault();activate(id,true);} return;}
+  const o=e.target.closest('.opt');
+  if(o){const q=o.closest('.q');q&&q.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));o.classList.add('sel');}
+  const b=e.target.closest('[data-act]');
+  if(b){const t=b.closest('section.task');
+    if(b.dataset.act==='reveal'){t.classList.add('revealed');b.textContent='Hide Answer Key';b.dataset.act='hide';
+      t.querySelectorAll('select.gapsel').forEach(s=>{const o=s.querySelector('option[data-c]');if(o){s.value=o.value;s.classList.add('ok');}});}
+    else if(b.dataset.act==='hide'){t.classList.remove('revealed');b.textContent='Answer Key & Score';b.dataset.act='reveal';
+      t.querySelectorAll('.opt.sel').forEach(x=>x.classList.remove('sel'));
+      t.querySelectorAll('select.gapsel').forEach(s=>{s.value='';s.classList.remove('ok');});}}
+  const th=e.target.closest('.tr-h button');
+  if(th)th.closest('.card').classList.toggle('open');
+  const p=e.target.closest('.pill[data-s]');
+  if(p){const on=p.getAttribute('aria-expanded')==='true';
+    p.closest('.spcard').querySelectorAll('.pill').forEach(x=>x.setAttribute('aria-expanded','false'));
+    p.closest('.spcard').querySelectorAll('.smpbody').forEach(x=>x.classList.remove('open'));
+    if(!on){p.setAttribute('aria-expanded','true');const bd=p.closest('.spcard').querySelector('#s-'+p.dataset.s);bd&&bd.classList.add('open');}}
+  const tm=e.target.closest('.tmpl-h button');
+  if(tm){const bd=tm.closest('.spcard').querySelector('.tmplbody');bd&&bd.classList.toggle('open');}
+  const cp=e.target.closest('[data-copy]');
+  if(cp){const ta=cp.closest('.writer').querySelector('.wtext'); if(navigator.clipboard)navigator.clipboard.writeText(ta.value); cp.textContent='Copied';}
+  const hb=e.target.closest('#hideBtn');
+  if(hb){document.body.classList.toggle('tasks-hidden');hb.innerHTML=I_TASKS+' '+(document.body.classList.contains('tasks-hidden')?'Show':'Hide')+' Tasks';}
+});
+$$('.player').forEach(p=>{
+  const a=p.querySelector('audio'),play=p.querySelector('.play'),seek=p.querySelector('.seek'),prog=p.querySelector('.prog'),knob=p.querySelector('.knob'),cur=p.querySelector('.cur'),dur=p.querySelector('.dur'),rate=p.querySelector('.rate');
+  const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+  const sync=()=>{const d=a.duration||0,pc=d?(a.currentTime/d*100):0;prog.style.width=pc+'%';knob.style.left=pc+'%';cur.textContent=fmt(a.currentTime);dur.textContent=fmt(d);};
+  const list=(a.dataset.srcs||'').split('|').filter(Boolean);let li=0;
+  a.addEventListener('timeupdate',sync);a.addEventListener('loadedmetadata',sync);
+  a.addEventListener('ended',()=>{play.innerHTML=ICON_PLAY;if(li<list.length-1){li++;a.src=list[li];a.play();play.innerHTML=ICON_PAUSE;}});
+  play.innerHTML=ICON_PLAY;
+  play.onclick=()=>{if(a.paused){a.play();play.innerHTML=ICON_PAUSE;}else{a.pause();play.innerHTML=ICON_PLAY;}};
+  seek.onclick=ev=>{const r=seek.getBoundingClientRect();if(a.duration)a.currentTime=(ev.clientX-r.left)/r.width*a.duration;sync();};
+  p.querySelectorAll('.cbtn[data-skip]').forEach(btn=>btn.onclick=()=>{a.currentTime=Math.min(Math.max(0,a.currentTime+Number(btn.dataset.skip)),a.duration||0);sync();});
+  if(rate)rate.onclick=()=>{const r=[1,1.25,1.5,.75];a.playbackRate=r[(r.indexOf(a.playbackRate)+1)%r.length];rate.textContent=a.playbackRate+'x';};
+});
+$$('.speaker').forEach(sp=>{
+  const prepN=sp.querySelector('.prepnum'),mic=sp.querySelector('.micbtn'),skip=sp.querySelector('[data-skip]'),rec=sp.querySelector('.recbtn'),timeEl=sp.querySelector('.time'),audio=sp.querySelector('.recout'),hint=sp.querySelector('.hint'),scoreTxt=sp.querySelector('.scoretxt');
+  const prepSecs=Number(sp.dataset.prep||30),speakSecs=Number(sp.dataset.speak||60);
+  let rt=0,tmr=null,mrec=null,chunks=[],stream=null;
+  const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  async function startRec(){ clearInterval(tmr);
+    try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); mrec=new MediaRecorder(stream); chunks=[];
+      mrec.ondataavailable=e=>chunks.push(e.data);
+      mrec.onstop=()=>{ const blob=new Blob(chunks,{type:'audio/webm'}); audio.src=URL.createObjectURL(blob); audio.classList.remove('hide');
+        stream.getTracks().forEach(t=>t.stop()); if(scoreTxt)scoreTxt.textContent='Recorded '+fmt(rt)+'. Listen back and compare with the samples.'; };
+      mrec.start(); rt=0; timeEl.textContent=fmt(rt); rec.classList.add('rec'); hint.textContent='Recording… speak now.';
+      tmr=setInterval(()=>{ rt++; timeEl.textContent=fmt(rt); if(rt>=speakSecs)stopRec(); },1000);
+    }catch(err){ hint.textContent='Microphone blocked: '+err.message; } }
+  function stopRec(){ clearInterval(tmr); rec.classList.remove('rec'); if(mrec&&mrec.state==='recording')mrec.stop(); }
+  if(rec)rec.onclick=()=>{ if(mrec&&mrec.state==='recording')stopRec(); else startRec(); };
+  if(skip)skip.onclick=()=>{ if(mrec&&mrec.state==='recording')stopRec(); else startRec(); };
+  if(mic)mic.onclick=async()=>{ try{ const s=await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t=>t.stop()); hint.textContent='Microphone works.'; }catch(e){ hint.textContent='No microphone access: '+e.message; } };
+  sp.querySelectorAll('.noise button').forEach(btn=>btn.onclick=()=>btn.setAttribute('aria-pressed',btn.getAttribute('aria-pressed')==='true'?'false':'true'));
+});
+/* writing */
+$$('.writer').forEach(w=>{
+  const mins=Number(w.dataset.mins||27), el=w.closest('section.task').querySelector('.tleft b');
+  let left=mins*60;
+  if(el){ const t=setInterval(()=>{ left--; if(left<0){clearInterval(t);return;}
+    el.textContent=String(Math.floor(left/60)+':'+String(left%60).padStart(2,'0')); },1000); }
+  const ta=w.querySelector('.wtext'), cnt=w.querySelector('.wcount b');
+  ta.addEventListener('input',()=>{ const tv=ta.value.trim(); const n=tv?tv.split(/\s+/).filter(Boolean).length:0; cnt.textContent=n; cnt.style.color=n>=150&&n<=200?'#0d7a45':'inherit'; });
+  w.querySelector('[data-wsubmit]').onclick=async()=>{
+    const btn=w.querySelector('[data-wsubmit]'), fb=w.querySelector('.feedback'), answer=ta.value.trim();
+    if(answer.split(/\s+/).filter(Boolean).length<20){ fb.className='feedback show'; fb.textContent='Write at least a few sentences first.'; return; }
+    btn.disabled=true; btn.textContent='Scoring…';
+    const payload={skill:'writing',source:{kind:'bank',partId:w.dataset.part==='1'?'Part1':'Part2',taskId:w.closest('section.task').id},answer};
+    let data=null, via='';
+    const post=url=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const timed=(p,ms)=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(new Error('timeout')),ms))]);
+    const saved=localStorage.getItem('eh_engine');
+    const endpoints=[...(saved?[[saved,45000]]:[]),[BRIDGE,45000],['https://celpip.examhero.ca/api/ai/grade',10000]];
+    for(const [url,ms] of endpoints){
+      try{ const r=await timed(post(url),ms);
+        if(r&&r.ok){ const j=await r.json(); if(j&&j.analysis){data=j.analysis;via=url===BRIDGE?'bridge':'direct';break;} }
+      }catch(e){ console.warn('grade failed via',url,e&&e.message); }
+    }
+    btn.disabled=false; btn.textContent='Submit to get your score';
+    fb.className='feedback show';
+    if(!data){
+      const n=answer.split(/\s+/).filter(Boolean).length;
+      const checks=[[/^dear|^hi|^hello/i.test(answer),'greeting'],[n>=150&&n<=200,'150–200 words'],[/(regards|sincerely|thank you|thanks)/i.test(answer),'closing line'],[n>=150,'3 developed points']];
+      fb.innerHTML='<div class="fbrow"><b>Could not reach the scoring engine.</b> Start the bridge (the small file from chat) and press Submit again, or copy your answer to celpip.examhero.ca.</div>'+
+        '<div class="fbrow"><b>Quick checklist</b><br>'+checks.map(c=>(c[0]?'✅ ':'⬜ ')+c[1]).join('<br>')+'</div>'+
+        '<button class="report" type="button" data-copy>Copy my answer</button>';
+    } else {
+      const rows=Object.keys(data).filter(k=>k!=='Score'&&data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k])&&data[k].score!=null);
+      fb.innerHTML='<div class="fbscore">Score '+hesc(data.Score)+'</div>'+rows.map(k=>'<div class="fbrow"><b>'+hesc(k)+'</b> — '+hesc(data[k].score)+'<br>'+hesc(data[k].comment||'')+'</div>').join('');
+      w.querySelector('.ring').textContent=data.Score;
+      w.querySelector('.ring').style.borderStyle='solid';
+      w.querySelector('.scoretxt').textContent='Scored by the Exam Hero AI coach.';
+    }
+  };
+});
+document.querySelectorAll('.wR .engine').forEach(p=>{
+  if(p.querySelector('[data-engine]'))return;
+  const b=document.createElement('button');
+  b.type='button';b.className='report';b.dataset.engine='1';b.style.marginTop='8px';b.textContent='Engine URL';
+  p.appendChild(b);
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-engine]'))return;
+  const cur=localStorage.getItem('eh_engine')||'';
+  const v=window.prompt('Paste your worker URL (empty = clear)',cur);
+  if(v===null)return;
+  if(v.trim())localStorage.setItem('eh_engine',v.trim());else localStorage.removeItem('eh_engine');
+  location.reload();
+});
+const f=$('#filter'); if(f){const items=$$('.titem');f.oninput=()=>{const v=f.value.toLowerCase().trim();items.forEach(a=>a.classList.toggle('hide',!(a.dataset.t||'').includes(v)));};}
+addEventListener('hashchange',()=>activate(location.hash.slice(1),false));
+activate(location.hash.slice(1)||'',false);
+setTimeout(()=>scrollTo(0,0),120);
+fetch((localStorage.getItem('eh_engine')||BRIDGE).replace('/grade','/ping')).then(r=>r.ok&&document.querySelectorAll('.engine').forEach(e=>{e.textContent='Live scoring engine connected';e.classList.add('on');})).catch(()=>{});
