@@ -1,8 +1,8 @@
-name: deploy pages
+﻿name: deploy pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
