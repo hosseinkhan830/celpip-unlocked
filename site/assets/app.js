@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const ICON_PLAY='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M8 5.14v13.72L19 12z"/></svg>';
 const ICON_PAUSE='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 const BRIDGE='http://127.0.0.1:8790/grade';
+const WORKER='https://celpip-score.viridian-comic-d07.workers.dev/';
 const hesc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 function activate(id,push){
   const ts=$$('section.task'); if(!ts.length)return;
@@ -90,7 +91,7 @@ $$('.writer').forEach(w=>{
     const post=url=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const timed=(p,ms)=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(new Error('timeout')),ms))]);
     const saved=localStorage.getItem('eh_engine');
-    const endpoints=[...(saved?[[saved,45000]]:[]),[BRIDGE,45000],['https://celpip.examhero.ca/api/ai/grade',10000]];
+    const endpoints=[...(saved?[[saved,45000]]:[]),[WORKER,45000],[BRIDGE,45000],['https://celpip.examhero.ca/api/ai/grade',10000]];
     for(const [url,ms] of endpoints){
       try{ const r=await timed(post(url),ms);
         if(r&&r.ok){ const j=await r.json(); if(j&&j.analysis){data=j.analysis;via=url===BRIDGE?'bridge':'direct';break;} }
@@ -106,7 +107,21 @@ $$('.writer').forEach(w=>{
         '<button class="report" type="button" data-copy>Copy my answer</button>';
     } else {
       const rows=Object.keys(data).filter(k=>k!=='Score'&&data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k])&&data[k].score!=null);
-      fb.innerHTML='<div class="fbscore">Score '+hesc(data.Score)+'</div>'+rows.map(k=>'<div class="fbrow"><b>'+hesc(k)+'</b> — '+hesc(data[k].score)+'<br>'+hesc(data[k].comment||'')+'</div>').join('');
+      let h='<div class="fbscore">Score '+hesc(data.Score)+'</div>';
+      if(data.summary)h+='<div class="fbrow">'+hesc(data.summary)+'</div>';
+      h+=rows.map(k=>'<div class="fbrow"><b>'+hesc(k)+'</b> — '+hesc(data[k].score)+'<br>'+hesc(data[k].comment||'')+'</div>').join('');
+      if(data.priorityFix&&data.priorityFix.title){
+        h+='<div class="fbrow"><b>Fix this first: '+hesc(data.priorityFix.title)+'</b><br>'+hesc(data.priorityFix.why||'')+
+           (data.priorityFix.before?'<br><s>'+hesc(data.priorityFix.before)+'</s>':'')+
+           (data.priorityFix.after?'<br>→ '+hesc(data.priorityFix.after):'')+'</div>';
+      }
+      if(Array.isArray(data.checklist)&&data.checklist.length){
+        h+='<div class="fbrow"><b>Task checklist</b><br>'+data.checklist.map(c=>(c.status==='met'?'✅ ':c.status==='partly'?'◐ ':'⬜ ')+hesc(c.requirement)+(c.note?' — '+hesc(c.note):'')).join('<br>')+'</div>';
+      }
+      if(data.exampleAnswer){
+        h+='<details class="smp" style="margin-top:10px"><summary>Model answer</summary><div style="margin-top:10px;white-space:pre-wrap;font-size:14.5px">'+hesc(data.exampleAnswer)+'</div></details>';
+      }
+      fb.innerHTML=h;
       w.querySelector('.ring').textContent=data.Score;
       w.querySelector('.ring').style.borderStyle='solid';
       w.querySelector('.scoretxt').textContent='Scored by the Exam Hero AI coach.';
@@ -131,4 +146,4 @@ const f=$('#filter'); if(f){const items=$$('.titem');f.oninput=()=>{const v=f.va
 addEventListener('hashchange',()=>activate(location.hash.slice(1),false));
 activate(location.hash.slice(1)||'',false);
 setTimeout(()=>scrollTo(0,0),120);
-fetch((localStorage.getItem('eh_engine')||BRIDGE).replace('/grade','/ping')).then(r=>r.ok&&document.querySelectorAll('.engine').forEach(e=>{e.textContent='Live scoring engine connected';e.classList.add('on');})).catch(()=>{});
+fetch((localStorage.getItem('eh_engine')||WORKER||BRIDGE).replace('/grade','/ping')).then(r=>r.ok&&document.querySelectorAll('.engine').forEach(e=>{e.textContent='Live scoring engine connected';e.classList.add('on');})).catch(()=>{});
