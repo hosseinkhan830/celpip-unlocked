@@ -76,3 +76,13 @@ curl -s -X POST https://celpip-score.<subdomain>.workers.dev/ \
 - Free plan limits are far above what a single learner needs.
 - Requests time out around 30 s upstream; the grader usually answers in 5–15 s.
 - Nothing is logged, so answers stay between your browser, the worker and Exam Hero.
+
+## Live instance
+
+A worker is already deployed and wired into the site:
+`https://celpip-score.viridian-comic-d07.workers.dev`
+
+It currently runs on a **temporary Cloudflare account** created by
+`wrangler deploy --temporary`. Open the claim link within 60 minutes to keep it
+permanently, or run `npx wrangler login && npx wrangler deploy` yourself and
+update `WORKER` in `site/assets/app.js`.
