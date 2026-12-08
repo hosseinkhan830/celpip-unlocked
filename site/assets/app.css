@@ -173,3 +173,9 @@ details.smp summary{cursor:pointer;font-weight:600;color:var(--red)}
 .fbscore{font-size:26px;font-weight:800;color:var(--ink)}
 .engine{font-size:12.5px;color:var(--soft);text-align:center}
 .engine.on{color:#0d7a45;font-weight:700}
+
+.sunwrap{flex-basis:100%;display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.stext{min-height:90px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:14.5px;line-height:1.6;outline:none;resize:vertical}
+.recbar{flex-wrap:wrap}
+.sfb{display:none}
+.sfb.show,.feedback.show{display:block}
