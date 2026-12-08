@@ -226,4 +226,6 @@ activate=function(id,push){
       });
     }
   });
+  const first=document.querySelector('section.task.active .speaker');
+  if(first) ehStartPrep(first);
 })();
