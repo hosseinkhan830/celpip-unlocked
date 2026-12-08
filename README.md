@@ -80,7 +80,7 @@ curl -s -X POST https://celpip-score.<subdomain>.workers.dev/ \
 ## Live instance
 
 A worker is already deployed and wired into the site:
-`https://celpip-score.viridian-comic-d07.workers.dev`
+`https://celpip-score.spicynet.workers.dev`
 
 It currently runs on a **temporary Cloudflare account** created by
 `wrangler deploy --temporary`. Open the claim link within 60 minutes to keep it

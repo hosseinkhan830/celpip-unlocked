@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const ICON_PLAY='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M8 5.14v13.72L19 12z"/></svg>';
 const ICON_PAUSE='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 const BRIDGE='http://127.0.0.1:8790/grade';
-const WORKER='https://celpip-score.viridian-comic-d07.workers.dev/';
+const WORKER='https://celpip-score.spicynet.workers.dev/';
 const hesc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 function activate(id,push){
   const ts=$$('section.task'); if(!ts.length)return;
