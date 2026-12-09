@@ -110,21 +110,40 @@ $$('.writer').forEach(w=>{
         '<div class="fbrow"><b>Quick checklist</b><br>'+checks.map(c=>(c[0]?'✅ ':'⬜ ')+c[1]).join('<br>')+'</div>'+
         '<button class="report" type="button" data-copy>Copy my answer</button>';
     } else {
-      const rows=Object.keys(data).filter(k=>k!=='Score'&&data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k])&&data[k].score!=null);
-      let h='<div class="fbscore">Score '+hesc(data.Score)+'</div>';
-      if(data.summary)h+='<div class="fbrow">'+hesc(data.summary)+'</div>';
-      h+=rows.map(k=>'<div class="fbrow"><b>'+hesc(k)+'</b> — '+hesc(data[k].score)+'<br>'+hesc(data[k].comment||'')+'</div>').join('');
-      if(data.priorityFix&&data.priorityFix.title){
-        h+='<div class="fbrow"><b>Fix this first: '+hesc(data.priorityFix.title)+'</b><br>'+hesc(data.priorityFix.why||'')+
-           (data.priorityFix.before?'<br><s>'+hesc(data.priorityFix.before)+'</s>':'')+
-           (data.priorityFix.after?'<br>→ '+hesc(data.priorityFix.after):'')+'</div>';
+      const NAMES={'Content/Coherence':'Content / Coherence','Vocabulary':'Vocabulary','Readability':'Readability','Task Fulfillment':'Task Fulfillment'};
+      const catKey={coherence:'Content/Coherence',vocabulary:'Vocabulary',language:'Readability',task:'Task Fulfillment'};
+      const colour=n=>n<=4?'#c10007':n<=7?'#d97706':'#0d7a45';
+      let h='<div class="fbtop"><span class="lvl">CLB '+hesc(data.Score)+'</span><span class="lvl-t">overall level · target '+(data.targetLevel||7)+'</span></div>';
+      const cats=data.categories||{};
+      const rows=Object.keys(catKey).filter(k=>cats[k]).map(k=>({name:catKey[k],level:cats[k].level,evidence:cats[k].evidence}));
+      if(rows.length){
+        h+='<div class="crits">'+rows.map(r=>'<div class="crit"><div class="crit-h"><b>'+hesc(r.name)+'</b><span style="color:'+colour(r.level)+'">'+hesc(r.level)+'</span></div><div class="cbar"><i style="width:'+Math.min(100,(r.level/12)*100)+'%;background:'+colour(r.level)+'"></i></div></div>').join('')+'</div>';
+      }
+      if(data.summary) h+='<p class="fbsum">'+hesc(data.summary)+'</p>';
+      const pf=data.priorityFix;
+      if(pf&&pf.title){
+        const lvl=(pf.category&&cats[pf.category]&&cats[pf.category].level)||data.Score;
+        const nm=(pf.category&&catKey[pf.category])||'Task Fulfillment';
+        h+='<div class="why">';
+        h+='<div class="why-h"><span class="clb">CLB '+hesc(lvl)+'</span><b>Why '+hesc(nm)+' got '+hesc(lvl)+'</b></div>';
+        const ev=(pf.category&&cats[pf.category]&&cats[pf.category].evidence)||data.summary||'';
+        if(ev) h+='<p>'+hesc(ev)+'</p>';
+        h+='<p class="reach">↗ To reach '+hesc((data.targetLevel||7))+':</p>';
+        h+='<div class="fixrow"><b>'+hesc(pf.title)+'</b><span class="fixfirst">Fix this first</span></div>';
+        if(pf.why) h+='<p>'+hesc(pf.why)+'</p>';
+        if(pf.before) h+='<div class="youwrote"><span>You wrote</span><mark class="red">'+hesc(pf.before)+'</mark></div>';
+        if(pf.after) h+='<div class="trypane"><span>Try</span><mark class="green">'+hesc(pf.after)+'</mark></div>';
+        h+='</div>';
+      }
+      if(Array.isArray(data.moreFixes)&&data.moreFixes.length){
+        h+=data.moreFixes.map(f=>'<div class="why"><div class="fixrow"><b>'+hesc(f.title||'')+'</b></div>'+(f.why?'<p>'+hesc(f.why)+'</p>':'')+
+          (f.before?'<div class="youwrote"><span>You wrote</span><mark class="red">'+hesc(f.before)+'</mark></div>':'')+
+          (f.after?'<div class="trypane"><span>Try</span><mark class="green">'+hesc(f.after)+'</mark></div>':'')+'</div>').join('');
       }
       if(Array.isArray(data.checklist)&&data.checklist.length){
         h+='<div class="fbrow"><b>Task checklist</b><br>'+data.checklist.map(c=>(c.status==='met'?'✅ ':c.status==='partly'?'◐ ':'⬜ ')+hesc(c.requirement)+(c.note?' — '+hesc(c.note):'')).join('<br>')+'</div>';
       }
-      if(data.exampleAnswer){
-        h+='<details class="smp" style="margin-top:10px"><summary>Model answer</summary><div style="margin-top:10px;white-space:pre-wrap;font-size:14.5px">'+hesc(data.exampleAnswer)+'</div></details>';
-      }
+      if(data.exampleAnswer) h+='<details class="smp" style="margin-top:10px"><summary>Model answer</summary><div style="margin-top:10px;white-space:pre-wrap;font-size:14.5px">'+hesc(data.exampleAnswer)+'</div></details>';
       fb.innerHTML=h;
       w.querySelector('.ring').textContent=data.Score;
       w.querySelector('.ring').style.borderStyle='solid';
