@@ -23,3 +23,18 @@
 .trypane{background:#ecfdf3;border-color:#bbf7d0}
 mark.red{background:#fecaca;color:#991b1b;padding:1px 2px;border-radius:3px;text-decoration:line-through;text-decoration-color:#ef4444}
 mark.green{background:#bbf7d0;color:#065f46;padding:1px 2px;border-radius:3px;font-weight:600}
+.wx{border:1px solid var(--line);border-radius:14px;margin:12px 0;background:#fff;overflow:hidden}
+.wx-h{display:flex;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap}
+.wx-h b{font-size:15px}
+.wx-chip{background:#f1f5f9;color:var(--mut);font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px}
+.wx-tg{margin-left:auto;display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.wx-tg button{border:0;background:#fff;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer}
+.wx-tg button.on{background:var(--red);color:#fff}
+.wx-caret{border:0;background:none;font-size:18px;color:var(--mut);cursor:pointer;line-height:1}
+.wx-body{display:none;padding:0 14px 14px}
+.wx:not(.clean) .wx-body:not(.wx-clean){display:block}
+.wx.clean .wx-clean{display:block}
+.wx.closed .wx-body{display:none!important}
+.wx-txt{white-space:pre-wrap;font-size:15px;line-height:1.9;margin:0;border-top:1px solid var(--line);padding-top:12px}
+.wx-rem{background:#f1f5f9;color:#b91c1c;text-decoration:line-through;border-radius:3px;padding:1px 2px}
+.wx-add{background:#dcfce7;color:#15803d;border-radius:3px;padding:1px 2px;font-weight:600}

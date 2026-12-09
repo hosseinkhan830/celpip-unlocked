@@ -143,7 +143,23 @@ $$('.writer').forEach(w=>{
       if(Array.isArray(data.checklist)&&data.checklist.length){
         h+='<div class="fbrow"><b>Task checklist</b><br>'+data.checklist.map(c=>(c.status==='met'?'✅ ':c.status==='partly'?'◐ ':'⬜ ')+hesc(c.requirement)+(c.note?' — '+hesc(c.note):'')).join('<br>')+'</div>';
       }
-      if(data.exampleAnswer) h+='<details class="smp" style="margin-top:10px"><summary>Model answer</summary><div style="margin-top:10px;white-space:pre-wrap;font-size:14.5px">'+hesc(data.exampleAnswer)+'</div></details>';
+      if(Array.isArray(data.correctedAnswer)&&data.correctedAnswer.length){
+        const fixes=data.correctedAnswer.filter(x=>x.kind==='removed').length||data.correctedAnswer.filter(x=>x.kind==='added').length;
+        const seg=(mode)=>data.correctedAnswer.map(x=>{
+          const t=hesc(x.text);
+          if(x.kind==='same')return t;
+          if(mode==='clean'){ return x.kind==='added'?t:''; }
+          if(x.kind==='removed')return '<span class="wx-rem">'+t+'</span>';
+          return '<span class="wx-add">'+t+'</span>';
+        }).join('');
+        h+='<div class="wx"><div class="wx-h"><b>Your answer with corrections</b>'+
+           '<span class="wx-chip">'+fixes+' fixes</span>'+
+           '<span class="wx-tg"><button class="on" data-wx="changes">Changes</button><button data-wx="clean">Clean</button></span>'+
+           '<button class="wx-caret" aria-label="Toggle">⌄</button></div>'+
+           '<div class="wx-body"><p class="wx-txt">'+seg('changes')+'</p></div>'+
+           '<div class="wx-body wx-clean"><p class="wx-txt">'+seg('clean')+'</p></div></div>';
+      }
+      if(data.exampleAnswer) h+='<details class="smp" style="margin-top:10px"><summary>Model answer: how a strong answer reads</summary><div style="margin-top:10px;white-space:pre-wrap;font-size:14.5px">'+hesc(data.exampleAnswer)+'</div></details>';
       fb.innerHTML=h;
       w.querySelector('.ring').textContent=data.Score;
       w.querySelector('.ring').style.borderStyle='solid';
@@ -248,3 +264,15 @@ activate=function(id,push){
   const first=document.querySelector('section.task.active .speaker');
   if(first) ehStartPrep(first);
 })();
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-wx]');
+  if(b){
+    const wrap=b.closest('.wx');
+    wrap.querySelectorAll('[data-wx]').forEach(x=>x.classList.toggle('on',x===b));
+    wrap.classList.toggle('clean', b.dataset.wx==='clean');
+    return;
+  }
+  const c=e.target.closest('.wx-caret');
+  if(c){ c.closest('.wx').classList.toggle('closed'); }
+});
